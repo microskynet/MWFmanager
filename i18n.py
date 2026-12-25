@@ -70,7 +70,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "about_title": "关于 MWFmanager",
         "about_text": (
-            "<b>MWFmanager</b> · 本地模型权重文件管理器<br><br>"
+            "<b>MWFmanager v1.0.0</b> · 本地模型权重文件管理器<br><br>"
             "作者：<a href=\"https://github.com/microskynet\">microskynet</a>　·　"
             "仓库：<a href=\"https://github.com/microskynet/MWFmanager\">github.com/microskynet/MWFmanager</a><br><br>"
             "扫描本地 Hugging Face 风格目录（作者/模型/权重文件），"
@@ -167,7 +167,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "about_title": "About MWFmanager",
         "about_text": (
-            "<b>MWFmanager</b> · Local Model Weights File Manager<br><br>"
+            "<b>MWFmanager v1.0.0</b> · Local Model Weights File Manager<br><br>"
             "Author: <a href=\"https://github.com/microskynet\">microskynet</a>　·　"
             "Repository: <a href=\"https://github.com/microskynet/MWFmanager\">github.com/microskynet/MWFmanager</a><br><br>"
             "Scans local Hugging Face-style folders (author/model/weight files) and shows "

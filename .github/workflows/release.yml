@@ -1,0 +1,86 @@
+﻿name: Build & Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows
+            binary: MWFmanager-windows.exe
+            icon_file: icon.ico
+            icon_flag: "--icon icon.ico"
+          - os: macos-15-intel
+            label: macos
+            binary: MWFmanager-macos
+            icon_file: icon.icns
+            icon_flag: "--icon icon.icns"
+          - os: ubuntu-latest
+            label: linux
+            binary: MWFmanager-linux
+            icon_file: icon.png
+            icon_flag: ""
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install pyinstaller PyQt6
+
+      - name: Build executable
+        shell: bash
+        run: |
+          pyinstaller --noconfirm --onefile --windowed ${{ matrix.icon_flag }} \
+            --name MWFmanager-${{ matrix.label }} \
+            main.py
+
+      - name: Package artifact
+        shell: bash
+        run: |
+          cp "${{ matrix.icon_file }}" dist/
+          cd dist
+          tar -czf "MWFmanager-${{ matrix.label }}.tar.gz" "${{ matrix.binary }}" "${{ matrix.icon_file }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MWFmanager-${{ matrix.label }}
+          path: |
+            dist/${{ matrix.binary }}
+            dist/${{ matrix.icon_file }}
+            dist/MWFmanager-${{ matrix.label }}.tar.gz
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --repo "$GH_REPO" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" --repo "$GH_REPO" --clobber release-assets/*
