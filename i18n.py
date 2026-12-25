@@ -70,16 +70,18 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "about_title": "关于 MWFmanager",
         "about_text": (
-            "<b>MWFmanager v1.0.0</b> · 本地模型权重文件管理器<br><br>"
-            "作者：<a href=\"https://github.com/microskynet\">microskynet</a>　·　"
-            "仓库：<a href=\"https://github.com/microskynet/MWFmanager\">github.com/microskynet/MWFmanager</a><br><br>"
-            "扫描本地 Hugging Face 风格目录（作者/模型/权重文件），"
-            "展示大小、模态、MoE、点赞/下载、发布天数等信息。<br><br>"
+            "<b>MWFmanager v1.0.0</b><br>"
+            "本地模型权重文件管理器（Model Weights File Manager）<br><br>"
+            "用于扫描和管理本地 Hugging Face 风格模型目录，"
+            "按量化/分片归并记录，并自动拉取 Hugging Face 元数据。<br><br>"
             "• 点击作者/模型打开 Hugging Face 页面<br>"
-            "• 双击权重文件打开所在目录（并定位文件）<br>"
-            "• 双击简介可编辑，自动拉取不会覆盖手动编辑<br>"
+            "• 双击权重文件在文件管理器中定位文件<br>"
+            "• 双击简介可编辑（手动编辑不会被自动覆盖）<br>"
+            "• 支持中英文界面、深浅主题、列宽调整与排序<br>"
             "• 总大小按每条量化记录重复计入配套依赖文件<br><br>"
-            "许可证：MIT License"
+            "作者：<a href=\"https://github.com/microskynet\">microskynet</a><br>"
+            "仓库：<a href=\"https://github.com/microskynet/MWFmanager\">github.com/microskynet/MWFmanager</a><br>"
+            "许可证：<a href=\"https://github.com/microskynet/MWFmanager/blob/main/LICENSE\">MIT License</a>"
         ),
 
         "err_open": "无法打开：{target}",
@@ -167,16 +169,18 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "about_title": "About MWFmanager",
         "about_text": (
-            "<b>MWFmanager v1.0.0</b> · Local Model Weights File Manager<br><br>"
-            "Author: <a href=\"https://github.com/microskynet\">microskynet</a>　·　"
-            "Repository: <a href=\"https://github.com/microskynet/MWFmanager\">github.com/microskynet/MWFmanager</a><br><br>"
-            "Scans local Hugging Face-style folders (author/model/weight files) and shows "
-            "size, modality, MoE, likes/downloads, age, and more.<br><br>"
+            "<b>MWFmanager v1.0.0</b><br>"
+            "Local Model Weights File Manager<br><br>"
+            "Scan and manage local Hugging Face-style model folders, group quantized/sharded "
+            "weights, and fetch Hugging Face metadata automatically.<br><br>"
             "• Click author/model to open the Hugging Face page<br>"
             "• Double-click a weight file to reveal it in the file manager<br>"
-            "• Double-click summary to edit; auto-fetch won't overwrite manual edits<br>"
-            "• Total size counts shared dependency files per quantization record<br><br>"
-            "License: MIT License"
+            "• Double-click summary to edit (manual edits are preserved)<br>"
+            "• Chinese/English UI, dark/light theme, adjustable sortable columns<br>"
+            "• Total size counts shared support files per quantization record<br><br>"
+            "Author: <a href=\"https://github.com/microskynet\">microskynet</a><br>"
+            "Repository: <a href=\"https://github.com/microskynet/MWFmanager\">github.com/microskynet/MWFmanager</a><br>"
+            "License: <a href=\"https://github.com/microskynet/MWFmanager/blob/main/LICENSE\">MIT License</a>"
         ),
 
         "err_open": "Could not open: {target}",
