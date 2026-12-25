@@ -153,6 +153,61 @@ def _infer_moe(data: dict[str, Any]) -> str:
     return ""
 
 
+def _infer_architecture_api(data: dict[str, Any]) -> str:
+    cfg = data.get("config") if isinstance(data.get("config"), dict) else {}
+    archs = cfg.get("architectures") if isinstance(cfg, dict) else None
+    if isinstance(archs, list) and archs:
+        a = str(archs[0]).strip()
+        a = re.sub(r'ForCausalLM$|ForConditionalGeneration$|Model$', '', a)
+        a = re.sub(r'([a-z])([A-Z])', r'\1 \2', a).strip()
+        return a
+    card = data.get("cardData") if isinstance(data.get("cardData"), dict) else {}
+    for key in ("architecture", "architectures"):
+        v = card.get(key)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+        if isinstance(v, list) and v:
+            return str(v[0]).strip()
+    return ""
+
+
+def _infer_params_b_api(data: dict[str, Any]) -> float | None:
+    cfg = data.get("config") if isinstance(data.get("config"), dict) else {}
+    if isinstance(cfg, dict):
+        for k in ("num_parameters", "n_params", "params"):
+            v = cfg.get(k)
+            if isinstance(v, (int, float)) and 0 < v < 1e14:
+                return float(v) / 1_000_000_000.0
+    blob = " ".join([
+        str(data.get("modelId") or ""),
+        str(data.get("id") or ""),
+        " ".join(str(x) for x in (data.get("tags") or [])),
+    ])
+    m = re.search(r'(?<![A-Za-z0-9])(\d+(?:\.\d+)?)\s*[Bb](?:\s*[-_/ ]\s*A\d+(?:\.\d+)?\s*[Bb])?(?![A-Za-z0-9])', blob)
+    if m:
+        try:
+            v = float(m.group(1))
+            if 0 < v < 100000:
+                return v
+        except Exception:
+            pass
+    m = re.search(r'(?<![A-Za-z0-9])(\d+)\s*[xX]\s*(\d+(?:\.\d+)?)\s*[Bb](?![A-Za-z0-9])', blob)
+    if m:
+        try:
+            return float(m.group(1)) * float(m.group(2))
+        except Exception:
+            pass
+    m = re.search(r'(?<![A-Za-z0-9])(\d+(?:\.\d+)?)\s*[Mm](?![A-Za-z0-9])', blob)
+    if m:
+        try:
+            v = float(m.group(1)) / 1000.0
+            if 0 < v < 100000:
+                return v
+        except Exception:
+            pass
+    return None
+
+
 def _clean_text(s: str) -> str:
     s = re.sub(r"```.*?```", " ", s, flags=re.DOTALL)
     s = re.sub(r"`[^`]+`", " ", s)
@@ -286,6 +341,8 @@ def fetch_repo_meta(repo_id: str, lang: str = "zh", cancel: threading.Event | No
     modality = _infer_modality(data)
     moe = _infer_moe(data)
     summary = _compose_summary(data, readme, lang)
+    architecture = _infer_architecture_api(data)
+    params_b = _infer_params_b_api(data)
 
     return {
         "repo_id": str(data.get("modelId") or repo_id),
@@ -295,6 +352,8 @@ def fetch_repo_meta(repo_id: str, lang: str = "zh", cancel: threading.Event | No
         "age_days": age_days,
         "modality": modality,
         "moe": moe,
+        "architecture": architecture,
+        "params_b": params_b,
         "summary": summary,
         "pipeline_tag": str(data.get("pipeline_tag") or ""),
         "fetched_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"),

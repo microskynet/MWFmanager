@@ -17,8 +17,11 @@ A cross-platform desktop tool for managing local model weight files in a Hugging
 | Author | Click to open the author's Hugging Face page |
 | Model | Click to open the model page on Hugging Face |
 | Weight File | Main weight file name (first shard for split files); hover to see full local path, double-click to reveal in file manager |
+| Architecture | Inferred from local filenames / `config.json` and Hugging Face `config.architectures`; unknown stays empty |
+| Params | Inferred from model/weight names (e.g. `8B`, `0.6B`, `8x7B`) or HF config; right-aligned and numerically sortable |
+| Quantization | Extracted from local filenames (e.g. `Q4_K_M`, `IQ4_XS`, `Q8_0`, `BF16`, `AWQ`) |
 | Size | Local size = this weight/shard payload + shared support files in the same model folder; support files are counted per quantization record. Right-aligned and sortable by bytes |
-| Modality | Inferred from Hugging Face metadata (text/image/audio/video/multimodal/unknown) |
+| Modality | Icon badge in its own column (text/image/audio/video/multimodal), inferred from Hugging Face metadata |
 | MoE | Mixture-of-Experts detected from config/tags (Yes/No/Unknown) |
 | Likes / Downloads | Fetched live from Hugging Face API |
 | Age (days) | Days since the model repo was created on Hugging Face |
@@ -28,7 +31,7 @@ A cross-platform desktop tool for managing local model weight files in a Hugging
 - **Record rule**: One row per weight record (quantization/variant). Sharded weights are grouped (e.g. `*-00001-of-00003.safetensors`) and shown as the first shard name.
 - **Size rule**: Each record includes its own weight payload plus shared non-weight support files in the same model folder (config/tokenizer/preprocessor/etc.). Shared support files are intentionally counted per quantization record, so the total can be larger than actual disk usage.
 - **Metadata refresh**: Auto-fetches Hugging Face metadata once on startup and can be refreshed manually. Network failures are non-fatal; missing fields stay empty.
-- **UX**: Search/filter, adjustable column widths, sortable columns, default ordering keeps the same model variants adjacent (author -> model -> size desc), dark/light theme, Chinese/English UI.
+- **UX**: Search/filter, adjustable column widths, sortable columns, right-aligned numeric/stat columns (Params, Size, Likes, Downloads, Age), icon-style Modality column, default ordering keeps the same model variants adjacent (author -> model -> size desc), dark/light theme, Chinese/English UI.
 - **Model root setting**: Change the models folder from the toolbar/menu; the choice is persisted.
 
 ## Downloads

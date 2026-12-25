@@ -9,8 +9,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QObject, QThread, Qt, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtGui import QAction, QColor, QDesktopServices, QKeySequence, QPainter
+from PyQt6.QtCore import QObject, QPointF, QThread, Qt, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QKeySequence, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMenu,
@@ -170,6 +170,115 @@ class LinkDelegate(QStyledItemDelegate):
         painter.restore()
 
 
+MODALITY_COLORS = {
+    "text": ("#4c8bf5", "#e8f1ff"),
+    "image": ("#36a86a", "#e7f7ee"),
+    "audio": ("#a371f7", "#f2ebff"),
+    "video": ("#e3793b", "#fff0e7"),
+    "multimodal": ("#c9922a", "#fff6e2"),
+}
+
+
+class ModalityDelegate(QStyledItemDelegate):
+    """Render modality as a colored icon badge in its own column."""
+
+    def __init__(self, dark: bool = True) -> None:
+        super().__init__()
+        self.dark = dark
+
+    def _draw_icon(self, painter: QPainter, kind: str, rect: Any, color: QColor) -> None:
+        x, y, w, h = int(rect.x()), int(rect.y()), int(rect.width()), int(rect.height())
+        pen = QPen(color, 1.4)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if kind == "image":
+            painter.drawRoundedRect(x + 1, y + 2, max(2, w - 2), max(2, h - 4), 2, 2)
+            painter.drawEllipse(x + 4, y + 4, 3, 3)
+            painter.drawLine(x + 2, y + h - 3, x + int(w * 0.45), y + int(h * 0.55))
+            painter.drawLine(x + int(w * 0.45), y + int(h * 0.55), x + int(w * 0.68), y + h - 3)
+            painter.drawLine(x + int(w * 0.55), y + h - 3, x + w - 2, y + int(h * 0.45))
+        elif kind == "audio":
+            painter.drawLine(x + 2, y + int(h * 0.42), x + 5, y + int(h * 0.42))
+            painter.drawLine(x + 5, y + int(h * 0.42), x + 8, y + 2)
+            painter.drawLine(x + 8, y + 2, x + 8, y + h - 2)
+            painter.drawLine(x + 8, y + h - 2, x + 5, y + int(h * 0.72))
+            painter.drawLine(x + 5, y + int(h * 0.72), x + 2, y + int(h * 0.72))
+            painter.drawLine(x + 2, y + int(h * 0.42), x + 2, y + int(h * 0.72))
+            painter.setPen(QPen(color, 1.1))
+            painter.drawArc(x + 9, y + 3, 6, max(2, h - 6), -60 * 16, 120 * 16)
+        elif kind == "video":
+            painter.drawRoundedRect(x + 1, y + 2, max(2, w - 2), max(2, h - 4), 2, 2)
+            painter.setBrush(QBrush(color))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawPolygon([
+                QPointF(x + w * 0.42, y + h * 0.34),
+                QPointF(x + w * 0.42, y + h * 0.66),
+                QPointF(x + w * 0.68, y + h * 0.50),
+            ])
+        elif kind == "multimodal":
+            painter.drawEllipse(x + 1, y + 3, 9, 9)
+            painter.drawEllipse(x + 7, y + 3, 9, 9)
+            painter.setBrush(QBrush(color))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawEllipse(x + 6, y + 7, 5, 5)
+        else:  # text
+            painter.drawRoundedRect(x + 2, y + 1, max(2, w - 4), max(2, h - 2), 2, 2)
+            painter.setPen(QPen(color, 1.1))
+            for ly in (0.34, 0.52, 0.70):
+                yy = y + int(h * ly)
+                painter.drawLine(x + 5, yy, x + w - 5, yy)
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: Any) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        style = opt.widget.style() if opt.widget else QApplication.style()
+        style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
+
+        raw = str(index.data(Qt.ItemDataRole.UserRole) or "").lower()
+        if raw not in MODALITY_COLORS:
+            return
+        label = self._label(raw)
+        accent, tint = MODALITY_COLORS[raw]
+        fg = QColor(accent) if self.dark else QColor(accent).darker(120)
+        bg = QColor("#2b313d") if self.dark else QColor(tint)
+        if opt.state & QStyle.StateFlag.State_Selected:
+            bg = QColor(accent).lighter(130) if self.dark else QColor(accent).lighter(175)
+
+        r = opt.rect.adjusted(6, 5, -6, -5)
+        painter.save()
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(bg))
+        painter.drawRoundedRect(r, 6, 6)
+        painter.setPen(QPen(QColor(accent), 1))
+        painter.drawRoundedRect(r, 6, 6)
+
+        icon_rect = r.adjusted(6, 0, -r.width() + 24, 0)
+        self._draw_icon(painter, raw, icon_rect, fg)
+
+        fm = painter.fontMetrics()
+        f = QFont(painter.font())
+        f.setPointSizeF(max(7.5, f.pointSizeF() - 0.5))
+        painter.setFont(f)
+        fm = painter.fontMetrics()
+        text_rect = r.adjusted(27, 0, -6, 0)
+        elided = fm.elidedText(label, Qt.TextElideMode.ElideRight, text_rect.width())
+        painter.setPen(fg)
+        painter.drawText(text_rect, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), elided)
+        painter.restore()
+
+    @staticmethod
+    def _label(raw: str) -> str:
+        zh = i18n.language() == "zh"
+        return {
+            "text": "文本" if zh else "Text",
+            "image": "图像" if zh else "Image",
+            "audio": "音频" if zh else "Audio",
+            "video": "视频" if zh else "Video",
+            "multimodal": "多模态" if zh else "Multi",
+        }.get(raw, raw)
+
+
 class SummaryDelegate(QStyledItemDelegate):
     def createEditor(self, parent: QWidget, option: QStyleOptionViewItem, index: Any) -> QWidget:
         editor = QLineEdit(parent)
@@ -178,17 +287,35 @@ class SummaryDelegate(QStyledItemDelegate):
         return editor
 
 
+def human_params(v: float | None) -> str:
+    if v is None:
+        return ""
+    if v >= 10:
+        s = f"{v:.0f}" if abs(v - round(v)) < 0.05 else f"{v:.1f}"
+    elif v >= 1:
+        s = f"{v:.1f}".rstrip("0").rstrip(".")
+        if abs(v - round(v)) < 0.05:
+            s = f"{int(round(v))}"
+    else:
+        s = f"{v:.2f}".rstrip("0").rstrip(".")
+    return s + "B"
+
+
 class MainWindow(QMainWindow):
     COL_AUTHOR = 0
     COL_MODEL = 1
     COL_FILE = 2
-    COL_SIZE = 3
-    COL_MODALITY = 4
-    COL_MOE = 5
-    COL_LIKES = 6
-    COL_DOWNLOADS = 7
-    COL_AGE = 8
-    COL_SUMMARY = 9
+    COL_ARCH = 3
+    COL_PARAMS = 4
+    COL_QUANT = 5
+    COL_SIZE = 6
+    COL_MODALITY = 7
+    COL_MOE = 8
+    COL_LIKES = 9
+    COL_DOWNLOADS = 10
+    COL_AGE = 11
+    COL_SUMMARY = 12
+    RIGHT_COLS = (COL_PARAMS, COL_SIZE, COL_LIKES, COL_DOWNLOADS, COL_AGE)
 
     def __init__(self, store: Store, fetch_manager: Any) -> None:
         super().__init__()
@@ -264,8 +391,9 @@ class MainWindow(QMainWindow):
         self.menu_btn.setMenu(menu)
         tb.addWidget(self.menu_btn)
 
-        self.table = QTableWidget(0, 10)
+        self.table = QTableWidget(0, 13)
         self.table.setHorizontalHeaderLabels(t_list("columns"))
+        self._align_numeric_headers()
         self.table.setAlternatingRowColors(True)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -278,9 +406,11 @@ class MainWindow(QMainWindow):
         self.table.setMouseTracking(True)
 
         self.link_delegate = LinkDelegate(dark=True)
+        self.modality_delegate = ModalityDelegate(dark=True)
         self.summary_delegate = SummaryDelegate()
         self.table.setItemDelegateForColumn(self.COL_AUTHOR, self.link_delegate)
         self.table.setItemDelegateForColumn(self.COL_MODEL, self.link_delegate)
+        self.table.setItemDelegateForColumn(self.COL_MODALITY, self.modality_delegate)
         self.table.setItemDelegateForColumn(self.COL_SUMMARY, self.summary_delegate)
 
         header = self.table.horizontalHeader()
@@ -288,16 +418,23 @@ class MainWindow(QMainWindow):
         header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         header.setSectionsMovable(False)
         header.setMinimumSectionSize(60)
-        self.table.setColumnWidth(self.COL_AUTHOR, 140)
-        self.table.setColumnWidth(self.COL_MODEL, 220)
-        self.table.setColumnWidth(self.COL_FILE, 280)
-        self.table.setColumnWidth(self.COL_SIZE, 110)
-        self.table.setColumnWidth(self.COL_MODALITY, 90)
-        self.table.setColumnWidth(self.COL_MOE, 70)
-        self.table.setColumnWidth(self.COL_LIKES, 90)
-        self.table.setColumnWidth(self.COL_DOWNLOADS, 100)
-        self.table.setColumnWidth(self.COL_AGE, 90)
-        self.table.setColumnWidth(self.COL_SUMMARY, 420)
+        widths = {
+            self.COL_AUTHOR: 130,
+            self.COL_MODEL: 200,
+            self.COL_FILE: 250,
+            self.COL_ARCH: 120,
+            self.COL_PARAMS: 80,
+            self.COL_QUANT: 110,
+            self.COL_SIZE: 105,
+            self.COL_MODALITY: 100,
+            self.COL_MOE: 60,
+            self.COL_LIKES: 85,
+            self.COL_DOWNLOADS: 95,
+            self.COL_AGE: 85,
+            self.COL_SUMMARY: 380,
+        }
+        for col, w in widths.items():
+            self.table.setColumnWidth(col, w)
 
         self.table.cellClicked.connect(self._on_cell_clicked)
         self.table.cellDoubleClicked.connect(self._on_cell_double_clicked)
@@ -329,10 +466,17 @@ class MainWindow(QMainWindow):
         self.fetch_manager.progress.connect(self._on_fetch_progress)
         self.fetch_manager.batch_done.connect(self._on_fetch_done)
 
+    def _align_numeric_headers(self) -> None:
+        for col in self.RIGHT_COLS:
+            item = self.table.horizontalHeaderItem(col)
+            if item is not None:
+                item.setTextAlignment(int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
+
     def _apply_theme(self, theme: str) -> None:
         dark = theme != "light"
         QApplication.instance().setStyleSheet(DARK_QSS if dark else LIGHT_QSS)
         self.link_delegate.dark = dark
+        self.modality_delegate.dark = dark
         self.store.set_setting("theme", "dark" if dark else "light")
         self.table.viewport().update()
 
@@ -359,6 +503,7 @@ class MainWindow(QMainWindow):
         self.act_logs.setText(t("menu_logs"))
         self.act_about.setText(t("menu_about"))
         self.table.setHorizontalHeaderLabels(t_list("columns"))
+        self._align_numeric_headers()
         self._refresh_visible_texts()
         self._update_total_label()
 
@@ -385,8 +530,10 @@ class MainWindow(QMainWindow):
             if size:
                 size.setToolTip(t("size_tip"))
             if mod and isinstance(mod, SortItem):
-                raw = str(mod._sort_key or "")
+                raw = str(mod.data(Qt.ItemDataRole.UserRole) or "")
                 mod.setText(self._modality_display(raw))
+                if raw:
+                    mod.setToolTip(self._modality_display(raw))
             if moe and isinstance(moe, SortItem):
                 raw = {2: "yes", 1: "no", 0: ""}.get(moe._sort_key, "")
                 moe.setText(self._moe_display(raw))
@@ -394,6 +541,7 @@ class MainWindow(QMainWindow):
                 txt = summ.text() or ""
                 summ.setToolTip(txt or t("note_placeholder"))
         self.table.blockSignals(False)
+        self.table.viewport().update()
 
     def model_root(self) -> Path:
         configured = str(self.store.settings("model_root", "") or "").strip()
@@ -473,6 +621,10 @@ class MainWindow(QMainWindow):
         rec["age_days"] = repo.get("age_days")
         rec["modality"] = repo.get("modality", "") or rec.get("modality", "")
         rec["moe"] = repo.get("moe", "") or rec.get("moe", "")
+        if not rec.get("architecture") and repo.get("architecture"):
+            rec["architecture"] = repo["architecture"]
+        if rec.get("params_b") is None and repo.get("params_b") is not None:
+            rec["params_b"] = repo["params_b"]
         if not rec.get("summary_manual") and not (rec.get("summary") or "").strip():
             summary = repo.get("summary", "")
             if summary:
@@ -487,7 +639,12 @@ class MainWindow(QMainWindow):
         if q:
             out = []
             for r in rows:
-                hay = " ".join([str(r.get("author", "")), str(r.get("model", "")), str(r.get("weight_file", "")), str(r.get("summary", "")), str(r.get("modality", ""))]).lower()
+                hay = " ".join([
+                    str(r.get("author", "")), str(r.get("model", "")), str(r.get("weight_file", "")),
+                    str(r.get("architecture", "")), str(r.get("quant", "")),
+                    human_params(r.get("params_b")),
+                    str(r.get("summary", "")), str(r.get("modality", "")),
+                ]).lower()
                 if q in hay:
                     out.append(r)
             rows = out
@@ -552,13 +709,22 @@ class MainWindow(QMainWindow):
         f_item.setData(Qt.ItemDataRole.UserRole, rec.get("main_file_path", ""))
         f_item.setToolTip(t("file_tip", path=rec.get("main_file_path", "")))
 
+        arch = str(rec.get("architecture") or "")
+        arch_item = SortItem(arch, arch.lower())
+        params_b = rec.get("params_b")
+        params_item = SortItem(human_params(params_b), -1 if params_b is None else float(params_b))
+        quant = str(rec.get("quant") or "")
+        quant_item = SortItem(quant, quant.lower())
+
         total = int(rec.get("total_bytes", 0) or 0)
         size_item = SortItem(human_size(total), total)
         size_item.setToolTip(t("size_tip"))
-        size_item.setTextAlignment(int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter))
 
         mod = str(rec.get("modality") or "")
         mod_item = SortItem(self._modality_display(mod), mod)
+        mod_item.setData(Qt.ItemDataRole.UserRole, mod)
+        if mod:
+            mod_item.setToolTip(self._modality_display(mod))
         moe = str(rec.get("moe") or "")
         moe_item = SortItem(self._moe_display(moe), {"yes": 2, "no": 1, "": 0}.get(moe, 0))
 
@@ -574,8 +740,16 @@ class MainWindow(QMainWindow):
         s_item.setToolTip(summary or t("note_placeholder"))
         s_item.setData(Qt.ItemDataRole.UserRole, rec.get("key"))
 
-        items = [a_item, m_item, f_item, size_item, mod_item, moe_item, likes_item, dl_item, age_item, s_item]
+        items = [
+            a_item, m_item, f_item,
+            arch_item, params_item, quant_item,
+            size_item, mod_item, moe_item,
+            likes_item, dl_item, age_item, s_item,
+        ]
+        right_align = int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         for col, item in enumerate(items):
+            if col in self.RIGHT_COLS:
+                item.setTextAlignment(right_align)
             flags = item.flags()
             if col == self.COL_SUMMARY:
                 item.setFlags(flags | Qt.ItemFlag.ItemIsEditable)
@@ -771,7 +945,9 @@ class MainWindow(QMainWindow):
                 for r in rows:
                     w.writerow([
                         r.get("author", ""), r.get("model", ""), r.get("weight_file", ""),
-                        r.get("main_file_path", ""), r.get("total_bytes", 0), human_size(int(r.get("total_bytes", 0) or 0)),
+                        r.get("main_file_path", ""),
+                        r.get("architecture", ""), human_params(r.get("params_b")), r.get("quant", ""),
+                        r.get("total_bytes", 0), human_size(int(r.get("total_bytes", 0) or 0)),
                         self._modality_display(str(r.get("modality") or "")), self._moe_display(str(r.get("moe") or "")),
                         r.get("likes", "") if r.get("likes") is not None else "",
                         r.get("downloads", "") if r.get("downloads") is not None else "",

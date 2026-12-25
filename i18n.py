@@ -21,8 +21,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "unknown": "未知",
         "moe_yes": "是",
         "moe_no": "否",
-        "columns": "作者|模型|权重文件|大小|模态|MoE|点赞|下载|发布天数|简介",
-        "csv_headers": "作者|模型|权重文件|本地路径|大小(字节)|大小|模态|MoE|点赞|下载|发布天数|简介|HuggingFace链接",
+        "columns": "作者|模型|权重文件|架构|参数量|量化规格|大小|模态|MoE|点赞|下载|发布天数|简介",
+        "csv_headers": "作者|模型|权重文件|本地路径|架构|参数量|量化规格|大小(字节)|大小|模态|MoE|点赞|下载|发布天数|简介|HuggingFace链接",
 
         "act_rescan": "重新扫描",
         "tip_rescan": "重新扫描模型目录 (F5)",
@@ -120,8 +120,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "unknown": "Unknown",
         "moe_yes": "Yes",
         "moe_no": "No",
-        "columns": "Author|Model|Weight File|Size|Modality|MoE|Likes|Downloads|Age (days)|Summary",
-        "csv_headers": "Author|Model|Weight File|Local Path|Size (bytes)|Size|Modality|MoE|Likes|Downloads|Age (days)|Summary|HuggingFace URL",
+        "columns": "Author|Model|Weight File|Architecture|Params|Quantization|Size|Modality|MoE|Likes|Downloads|Age (days)|Summary",
+        "csv_headers": "Author|Model|Weight File|Local Path|Architecture|Params|Quantization|Size (bytes)|Size|Modality|MoE|Likes|Downloads|Age (days)|Summary|HuggingFace URL",
 
         "act_rescan": "Rescan",
         "tip_rescan": "Rescan the models directory (F5)",
