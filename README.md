@@ -8,7 +8,7 @@
 
 A cross-platform desktop tool for managing local model weight files in a Hugging Face-style directory layout. It scans your models, groups quantized variants, and fetches Hugging Face metadata into a sortable table.
 
-![MWFmanager screenshot](docs/截图.png)
+![MWFmanager screenshot](docs/Shot.png)
 
 ## Features
 

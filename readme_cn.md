@@ -8,7 +8,7 @@
 
 一个跨平台桌面工具，用于管理本地 Hugging Face 风格目录中的模型权重文件。它会扫描本地模型、按量化/分片归并记录，并自动拉取 Hugging Face 元数据，展示在可排序表格中。
 
-![MWFmanager 截图](docs/截图.png)
+![MWFmanager 截图](docs/Shot.png)
 
 ## 功能
 
