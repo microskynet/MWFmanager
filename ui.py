@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QObject, QPointF, QThread, Qt, QUrl, pyqtSignal, pyqtSlot
+from PyQt6.QtCore import QObject, QPointF, QRect, QThread, Qt, QUrl, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QAction, QBrush, QColor, QDesktopServices, QFont, QKeySequence, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView, QApplication, QDialog, QDialogButtonBox, QFileDialog,
@@ -179,6 +179,56 @@ MODALITY_COLORS = {
 }
 
 
+class ChipDelegate(QStyledItemDelegate):
+    """Render cell text as a bordered chip (reference-style, like LM Studio)."""
+
+    CHIP_COLORS = ("#c96a6a", "#6a9fc9", "#79b473", "#c9a25f", "#6aa6ff")
+
+    def __init__(self, mono: bool = False, hash_color: bool = False) -> None:
+        super().__init__()
+        self.mono = mono
+        self.hash_color = hash_color
+
+    def _border_color(self, text: str) -> QColor:
+        if not self.hash_color:
+            return QColor("#8a8f98")
+        idx = sum(ord(c) for c in text.lower()) % len(self.CHIP_COLORS)
+        return QColor(self.CHIP_COLORS[idx])
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        text = opt.text or ""
+        painter.save()
+        rect = opt.rect
+        if not text:
+            painter.restore()
+            return
+        pad_x, pad_y = 5, 2
+        fm = painter.fontMetrics()
+        font = QFont(painter.font())
+        if self.mono:
+            font.setFamily("Consolas")
+            font.setPointSizeF(max(7.0, font.pointSizeF() - 0.5))
+            painter.setFont(font)
+            fm = painter.fontMetrics()
+        w = min(fm.horizontalAdvance(text) + pad_x * 2, rect.width() - 2)
+        h = fm.height() + pad_y * 2
+        chip = QRect(rect.x() + 1, rect.y() + (rect.height() - h) // 2, w, h)
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.fillRect(chip, option.palette.highlight())
+        color = self._border_color(text)
+        painter.setPen(color)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(chip, 3, 3)
+        painter.setPen(option.palette.highlightedText().color()
+                       if option.state & QStyle.StateFlag.State_Selected
+                       else option.palette.text().color())
+        painter.drawText(chip.adjusted(pad_x, 0, -pad_x, 0),
+                        int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), text)
+        painter.restore()
+
+
 class ModalityDelegate(QStyledItemDelegate):
     """Render modality as a colored icon badge in its own column."""
 
@@ -233,38 +283,35 @@ class ModalityDelegate(QStyledItemDelegate):
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         style = opt.widget.style() if opt.widget else QApplication.style()
+        opt.text = ""
         style.drawControl(QStyle.ControlElement.CE_ItemViewItem, opt, painter, opt.widget)
-
         raw = str(index.data(Qt.ItemDataRole.UserRole) or "").lower()
         if raw not in MODALITY_COLORS:
             return
-        label = self._label(raw)
         accent, tint = MODALITY_COLORS[raw]
         fg = QColor(accent) if self.dark else QColor(accent).darker(120)
         bg = QColor("#2b313d") if self.dark else QColor(tint)
         if opt.state & QStyle.StateFlag.State_Selected:
             bg = QColor(accent).lighter(130) if self.dark else QColor(accent).lighter(175)
 
-        r = opt.rect.adjusted(6, 5, -6, -5)
+        # compact icon chip, like the reference style
+        side = 18
+        cx = opt.rect.x() + 8
+        cy = opt.rect.y() + (opt.rect.height() - side) // 2
+        r = QRect(cx, cy, side, side)
         painter.save()
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QBrush(bg))
-        painter.drawRoundedRect(r, 6, 6)
-        painter.setPen(QPen(QColor(accent), 1))
-        painter.drawRoundedRect(r, 6, 6)
-
-        icon_rect = r.adjusted(6, 0, -r.width() + 24, 0)
+        painter.drawRoundedRect(r, 4, 4)
+        icon_rect = QRect(cx + 3, cy + 3, side - 6, side - 6)
         self._draw_icon(painter, raw, icon_rect, fg)
-
+        label = self._label(raw)
         fm = painter.fontMetrics()
-        f = QFont(painter.font())
-        f.setPointSizeF(max(7.5, f.pointSizeF() - 0.5))
-        painter.setFont(f)
-        fm = painter.fontMetrics()
-        text_rect = r.adjusted(27, 0, -6, 0)
-        elided = fm.elidedText(label, Qt.TextElideMode.ElideRight, text_rect.width())
+        lx = cx + side + 6
+        ly = opt.rect.y() + (opt.rect.height() - fm.height()) // 2
+        label_rect = QRect(lx, ly, opt.rect.right() - lx - 4, fm.height())
         painter.setPen(fg)
-        painter.drawText(text_rect, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), elided)
+        painter.drawText(label_rect, int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), label)
         painter.restore()
 
     @staticmethod
@@ -408,9 +455,13 @@ class MainWindow(QMainWindow):
         self.link_delegate = LinkDelegate(dark=True)
         self.modality_delegate = ModalityDelegate(dark=True)
         self.summary_delegate = SummaryDelegate()
+        self.arch_delegate = ChipDelegate()
+        self.quant_delegate = ChipDelegate(mono=True)
         self.table.setItemDelegateForColumn(self.COL_AUTHOR, self.link_delegate)
         self.table.setItemDelegateForColumn(self.COL_MODEL, self.link_delegate)
         self.table.setItemDelegateForColumn(self.COL_MODALITY, self.modality_delegate)
+        self.table.setItemDelegateForColumn(self.COL_ARCH, self.arch_delegate)
+        self.table.setItemDelegateForColumn(self.COL_QUANT, self.quant_delegate)
         self.table.setItemDelegateForColumn(self.COL_SUMMARY, self.summary_delegate)
 
         header = self.table.horizontalHeader()
@@ -419,19 +470,19 @@ class MainWindow(QMainWindow):
         header.setSectionsMovable(False)
         header.setMinimumSectionSize(60)
         widths = {
-            self.COL_AUTHOR: 130,
-            self.COL_MODEL: 200,
-            self.COL_FILE: 250,
-            self.COL_ARCH: 120,
-            self.COL_PARAMS: 80,
-            self.COL_QUANT: 110,
-            self.COL_SIZE: 105,
+            self.COL_AUTHOR: 120,
+            self.COL_MODEL: 190,
+            self.COL_FILE: 230,
+            self.COL_ARCH: 105,
+            self.COL_PARAMS: 75,
+            self.COL_QUANT: 100,
+            self.COL_SIZE: 100,
             self.COL_MODALITY: 100,
-            self.COL_MOE: 60,
-            self.COL_LIKES: 85,
-            self.COL_DOWNLOADS: 95,
-            self.COL_AGE: 85,
-            self.COL_SUMMARY: 380,
+            self.COL_MOE: 55,
+            self.COL_LIKES: 80,
+            self.COL_DOWNLOADS: 90,
+            self.COL_AGE: 80,
+            self.COL_SUMMARY: 200,
         }
         for col, w in widths.items():
             self.table.setColumnWidth(col, w)
