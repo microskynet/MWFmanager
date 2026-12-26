@@ -70,7 +70,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "about_title": "关于 MWFmanager",
         "about_text": (
-            "<b>MWFmanager v1.0.0</b><br>"
+            "<b>MWFmanager v1.1.0</b><br>"
             "本地模型权重文件管理器（Model Weights File Manager）<br><br>"
             "用于扫描和管理本地 Hugging Face 风格模型目录，"
             "按量化/分片归并记录，并自动拉取 Hugging Face 元数据。<br><br>"
@@ -169,7 +169,7 @@ STRINGS: dict[str, dict[str, str]] = {
 
         "about_title": "About MWFmanager",
         "about_text": (
-            "<b>MWFmanager v1.0.0</b><br>"
+            "<b>MWFmanager v1.1.0</b><br>"
             "Local Model Weights File Manager<br><br>"
             "Scan and manage local Hugging Face-style model folders, group quantized/sharded "
             "weights, and fetch Hugging Face metadata automatically.<br><br>"
